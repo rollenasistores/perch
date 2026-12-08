@@ -40,12 +40,24 @@
 ## Requirements
 
 - macOS 14 Sonoma or later. Designed for MacBooks with a notch; on other displays it shows as a pill at the top of the screen.
-- Xcode command-line tools (Swift 5.9 or later) to build.
+- Xcode command-line tools (Swift 5.9 or later), only if you build from source.
 - [Claude Code](https://claude.com/claude-code) for the Claude features. Everything else works without it.
 
-Perch has been built and run on an Apple Silicon MacBook Pro. It has not been tested on Intel Macs.
+Perch has been built and run on an Apple Silicon MacBook Pro. The release also contains an Intel build, which has not been tested.
 
-## Build and run
+## Install
+
+With Homebrew:
+
+```bash
+brew install --cask rollenasistores/tap/perch
+```
+
+Or download `Perch-0.1.0.zip` from the [latest release](https://github.com/rollenasistores/perch/releases/latest), unzip it and move Perch to Applications.
+
+Perch is not notarized by Apple yet. If you download the zip yourself, macOS will refuse to open it the first time: open **System Settings › Privacy & Security** and choose **Open Anyway**, or run `xattr -dr com.apple.quarantine /Applications/Perch.app`. The Homebrew install does this step for you.
+
+## Build from source
 
 ```bash
 git clone https://github.com/rollenasistores/perch.git
@@ -53,7 +65,9 @@ cd perch
 scripts/build.sh --run
 ```
 
-This builds `build/Perch.app`, signs it ad hoc and starts it. There is no signed download yet.
+This builds `build/Perch.app`, signs it ad hoc and starts it. `scripts/release.sh` builds the universal zip used for releases.
+
+## Claude Code approvals
 
 To send Claude Code permission prompts to the notch, open Perch's settings (the gear in the open notch) and turn on **Answer permission prompts from the notch**. That adds a `PermissionRequest` hook to `~/.claude/settings.json` and saves a backup beside it. Turning it off removes the hook. If Perch is closed, or you don't answer within a minute, the prompt appears in the terminal as usual.
 
@@ -67,7 +81,7 @@ Perch asks only for what a feature needs, when you first use it:
 | Calendar | Showing your next event |
 | Accessibility | Only if you replace the system volume and brightness overlay |
 
-Because the build is signed ad hoc, macOS forgets the Accessibility grant each time you rebuild.
+Because the app is signed ad hoc, macOS forgets the Accessibility grant each time you rebuild or update.
 
 ## Privacy
 
