@@ -9,8 +9,16 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/Perch "$APP/Contents/MacOS/Perch"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/Perch.icns "$APP/Contents/Resources/Perch.icns"
-codesign --force --sign - "$APP"
-echo "Built $APP"
+if [[ -z "${SIGN_IDENTITY:-}" ]]; then
+    SIGN_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -n 1 || true)"
+    SIGN_IDENTITY="${SIGN_IDENTITY:--}"
+fi
+if [[ "$SIGN_IDENTITY" != "-" ]]; then
+    codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$APP"
+else
+    codesign --force --sign - "$APP"
+fi
+echo "Built $APP (signed with: $SIGN_IDENTITY)"
 if [[ "${1:-}" == "--run" ]]; then
     pkill -x Perch 2>/dev/null || true
     open "$APP"
