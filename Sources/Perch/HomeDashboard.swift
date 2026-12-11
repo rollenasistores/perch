@@ -127,6 +127,8 @@ private struct DashboardNowPlaying: View {
 
 private struct DashboardCalendar: View {
     let calendar: CalendarMonitor
+    @State private var selectedOffset = 0
+    @State private var hoveredDay: Int?
 
     private var monthName: String {
         let f = DateFormatter()
@@ -134,14 +136,14 @@ private struct DashboardCalendar: View {
         return f.string(from: Date())
     }
 
-    private var threeDays: [(weekday: String, day: String, isToday: Bool)] {
+    private var threeDays: [(offset: Int, weekday: String, day: String)] {
         let cal = Calendar.current
         let today = Date()
         let wd = DateFormatter(); wd.dateFormat = "EEE"
         let dd = DateFormatter(); dd.dateFormat = "d"
         return [-1, 0, 1].compactMap { offset in
             guard let date = cal.date(byAdding: .day, value: offset, to: today) else { return nil }
-            return (wd.string(from: date), dd.string(from: date), offset == 0)
+            return (offset, wd.string(from: date), dd.string(from: date))
         }
     }
 
@@ -152,65 +154,80 @@ private struct DashboardCalendar: View {
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(.white)
                 Spacer()
-                Button {
+                HoverCircleButton(icon: "plus", iconSize: 11, diameter: 22, baseOpacity: 0.0, hoverOpacity: 0.2) {
                     NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Calendar.app"))
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.55))
                 }
-                .buttonStyle(.plain)
+                .foregroundStyle(.white.opacity(0.8))
             }
 
-            if let next = calendar.next {
-                HStack(spacing: 8) {
-                    RoundedRectangle(cornerRadius: 1.5)
-                        .fill(Color(red: 0.72, green: 0.45, blue: 1.0))
-                        .frame(width: 2.5, height: 32)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(next.title)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                        Text(next.start, style: .time)
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(.white.opacity(0.5))
+            Button {
+                NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Calendar.app"))
+            } label: {
+                if selectedOffset == 0, let next = calendar.next {
+                    HStack(spacing: 8) {
+                        RoundedRectangle(cornerRadius: 1.5)
+                            .fill(Color(red: 0.72, green: 0.45, blue: 1.0))
+                            .frame(width: 2.5, height: 32)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(next.title)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                            Text(next.start, style: .time)
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(.white.opacity(0.5))
+                        }
+                        Spacer(minLength: 0)
                     }
-                }
-            } else {
-                HStack(spacing: 8) {
-                    RoundedRectangle(cornerRadius: 1.5)
-                        .fill(Color(red: 0.3, green: 0.82, blue: 0.52).opacity(0.6))
-                        .frame(width: 2.5, height: 28)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Clear schedule")
-                            .font(.system(size: 11.5, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.75))
-                        Text("No upcoming events")
-                            .font(.system(size: 10))
-                            .foregroundStyle(.white.opacity(0.4))
+                } else {
+                    HStack(spacing: 8) {
+                        RoundedRectangle(cornerRadius: 1.5)
+                            .fill(Color(red: 0.3, green: 0.82, blue: 0.52).opacity(0.75))
+                            .frame(width: 2.5, height: 28)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(selectedOffset == 0 ? "Clear schedule" : (selectedOffset < 0 ? "Yesterday" : "Tomorrow"))
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.82))
+                            Text(selectedOffset == 0 ? "No upcoming events" : "Click to open Calendar")
+                                .font(.system(size: 10))
+                                .foregroundStyle(.white.opacity(0.45))
+                        }
+                        Spacer(minLength: 0)
                     }
                 }
             }
+            .buttonStyle(.plain)
 
             Spacer(minLength: 4)
 
             HStack(spacing: 6) {
-                ForEach(threeDays, id: \.day) { item in
-                    VStack(spacing: 2) {
-                        Text(item.weekday)
-                            .font(.system(size: 9.5, weight: .medium))
-                            .foregroundStyle(.white.opacity(item.isToday ? 0.9 : 0.45))
-                        Text(item.day)
-                            .font(.system(size: 12, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white)
+                ForEach(threeDays, id: \.offset) { item in
+                    let isSelected = selectedOffset == item.offset
+                    let isHovered = hoveredDay == item.offset
+                    Button {
+                        withAnimation(.spring(response: 0.24, dampingFraction: 0.72)) {
+                            selectedOffset = item.offset
+                        }
+                    } label: {
+                        VStack(spacing: 2) {
+                            Text(item.weekday)
+                                .font(.system(size: 9.5, weight: .medium))
+                                .foregroundStyle(.white.opacity(isSelected ? 0.95 : 0.48))
+                            Text(item.day)
+                                .font(.system(size: 12, weight: .bold, design: .rounded))
+                                .foregroundStyle(.white)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(.white.opacity(isSelected ? 0.2 : (isHovered ? 0.1 : 0.0)))
+                        )
+                        .scaleEffect(isHovered ? 1.06 : 1.0)
+                        .animation(.spring(response: 0.2, dampingFraction: 0.7), value: isHovered)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 5)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(item.isToday ? .white.opacity(0.16) : .clear)
-                    )
+                    .buttonStyle(.plain)
+                    .onHover { hoveredDay = $0 ? item.offset : (hoveredDay == item.offset ? nil : hoveredDay) }
                 }
             }
         }
@@ -336,22 +353,37 @@ private struct DashboardQuickNote: View {
 
 private struct DashboardFocusTimer: View {
     let timer: FocusTimer
+    @State private var presetIndex = 0
+    @State private var pillHovered = false
+    private let presets: [(label: String, minutes: Double)] = [
+        ("Focus", 25), ("Sprint", 15), ("Deep", 45), ("Break", 5),
+    ]
 
     var body: some View {
+        let preset = presets[presetIndex]
         VStack(spacing: 8) {
-            HStack(spacing: 5) {
-                Image(systemName: "brain.head.profile")
-                    .font(.system(size: 10, weight: .semibold))
-                Text("Focus (\(timer.completedRounds + 1)/4)")
-                    .font(.system(size: 11, weight: .semibold))
+            Button {
+                presetIndex = (presetIndex + 1) % presets.count
+                if !timer.isActive { /* preview updates automatically */ }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "brain.head.profile")
+                        .font(.system(size: 10, weight: .semibold))
+                    Text("\(preset.label) (\(timer.completedRounds + 1)/4)")
+                        .font(.system(size: 11, weight: .semibold))
+                }
+                .foregroundStyle(Color(red: 0.48, green: 0.72, blue: 1.0))
+                .padding(.horizontal, 11)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(Color(red: 0.42, green: 0.65, blue: 1.0).opacity(pillHovered ? 0.28 : 0.16)))
+                .scaleEffect(pillHovered ? 1.06 : 1.0)
+                .animation(.spring(response: 0.2, dampingFraction: 0.7), value: pillHovered)
             }
-            .foregroundStyle(Color(red: 0.48, green: 0.72, blue: 1.0))
-            .padding(.horizontal, 11)
-            .padding(.vertical, 4)
-            .background(Capsule().fill(Color(red: 0.42, green: 0.65, blue: 1.0).opacity(0.16)))
+            .buttonStyle(.plain)
+            .onHover { pillHovered = $0 }
 
             TimelineView(.periodic(from: .now, by: 1)) { context in
-                let remaining = timer.isActive ? timer.remaining(at: context.date) : TimeInterval(25 * 60)
+                let remaining = timer.isActive ? timer.remaining(at: context.date) : TimeInterval(preset.minutes * 60)
                 Text(formatClock(remaining))
                     .font(.system(size: 30, weight: .medium, design: .monospaced))
                     .monospacedDigit()
@@ -376,8 +408,10 @@ private struct DashboardFocusTimer: View {
                 ) {
                     if timer.isActive {
                         timer.isPaused ? timer.resume() : timer.pause()
-                    } else {
+                    } else if preset.minutes == 25 {
                         timer.startPomodoro()
+                    } else {
+                        timer.start(minutes: preset.minutes)
                     }
                 }
                 HoverCircleButton(icon: "forward.fill", iconSize: 10.5, diameter: 28, baseOpacity: 0.12, hoverOpacity: 0.26) { timer.start(minutes: 5) }
