@@ -122,12 +122,30 @@ final class NowPlaying {
 
     private func syncPlayingStateFromMediaRemote() {
         typealias GetPlayingFn = @convention(c) (DispatchQueue, @escaping (Bool) -> Void) -> Void
-        guard let handle = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_NOW),
-              let sym = dlsym(handle, "MRMediaRemoteGetNowPlayingApplicationIsPlaying") else { return }
-        let getPlaying = unsafeBitCast(sym, to: GetPlayingFn.self)
-        getPlaying(.main) { [weak self] playing in
-            guard let self, self.source == .chrome else { return }
-            self.isPlaying = playing
+        typealias GetInfoFn = @convention(c) (DispatchQueue, @escaping ([String: Any]) -> Void) -> Void
+        guard let handle = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_NOW) else { return }
+        if let sym = dlsym(handle, "MRMediaRemoteGetNowPlayingApplicationIsPlaying") {
+            let getPlaying = unsafeBitCast(sym, to: GetPlayingFn.self)
+            getPlaying(.main) { [weak self] playing in
+                guard let self, self.source == .chrome else { return }
+                self.isPlaying = playing
+            }
+        }
+        if let sym = dlsym(handle, "MRMediaRemoteGetNowPlayingInfo") {
+            let getInfo = unsafeBitCast(sym, to: GetInfoFn.self)
+            getInfo(.main) { [weak self] info in
+                guard let self, self.source == .chrome else { return }
+                if let dur = info["kMRMediaRemoteNowPlayingInfoDuration"] as? Double, dur > 0 {
+                    self.duration = dur
+                }
+                if let elapsed = info["kMRMediaRemoteNowPlayingInfoElapsedTime"] as? Double {
+                    self.positionAnchor = elapsed
+                    self.anchorDate = Date()
+                }
+                if let rate = info["kMRMediaRemoteNowPlayingInfoPlaybackRate"] as? Double {
+                    self.isPlaying = rate > 0
+                }
+            }
         }
     }
 
