@@ -1,4 +1,5 @@
 import AppKit
+import IOKit.hidsystem
 import Observation
 import SwiftUI
 
@@ -125,17 +126,22 @@ final class NowPlaying {
     }
 
     private func postMediaKey(_ key: Int32) {
-        func sendKey(down: Bool) {
-            let flags = NSEvent.ModifierFlags(rawValue: down ? 0xa00 : 0xb00)
-            let data1 = Int((key << 16) | (down ? 0xa00 : 0xb00))
-            if let ev = NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: flags,
-                                           timestamp: 0, windowNumber: 0, context: nil, subtype: 8,
-                                           data1: data1, data2: -1) {
-                ev.cgEvent?.post(tap: .cghidEventTap)
-            }
-        }
-        sendKey(down: true)
-        sendKey(down: false)
+        var connect: io_connect_t = 0
+        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching(kIOHIDSystemClass))
+        guard service != 0 else { return }
+        defer { IOObjectRelease(service) }
+        guard IOServiceOpen(service, mach_task_self_, UInt32(kIOHIDParamConnectType), &connect) == KERN_SUCCESS else { return }
+        defer { IOServiceClose(connect) }
+
+        var event = NXEventData()
+        event.compound.subType = Int16(NX_SUBTYPE_AUX_CONTROL_BUTTONS)
+        let loc = IOGPoint(x: 0, y: 0)
+
+        event.compound.misc.L.0 = (key << 16) | (Int32(NX_KEYDOWN) << 8)
+        IOHIDPostEvent(connect, UInt32(NX_SYSDEFINED), loc, &event, UInt32(kNXEventDataVersion), 0, 0)
+
+        event.compound.misc.L.0 = (key << 16) | (Int32(NX_KEYUP) << 8)
+        IOHIDPostEvent(connect, UInt32(NX_SYSDEFINED), loc, &event, UInt32(kNXEventDataVersion), 0, 0)
     }
 
     private func send(_ command: String) {
