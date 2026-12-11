@@ -45,7 +45,7 @@ struct Peek {
 /// Shared state for the notch window. Everything here is read and written on the main thread.
 @Observable
 final class NotchModel {
-    static let baseOpenSize = CGSize(width: 960, height: 248)
+    static let baseOpenSize = CGSize(width: 1040, height: 248)
     static let earWidth: CGFloat = 58
     static let peekHeight: CGFloat = 40
 

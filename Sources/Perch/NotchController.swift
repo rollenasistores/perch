@@ -33,7 +33,7 @@ final class NotchController {
     private var warnedLevel = 0
     private var warnedSession: Date?
 
-    private static let panelSize = CGSize(width: 1180, height: 340)
+    private static let panelSize = CGSize(width: 1240, height: 340)
 
     init() {
         panel = NotchPanel(

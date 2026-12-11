@@ -36,8 +36,8 @@ struct HomeDashboardView: View {
             DashboardMirror()
                 .frame(width: 72)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -48,7 +48,7 @@ private struct DashboardDivider: View {
             .fill(.white.opacity(0.1))
             .frame(width: 1)
             .padding(.vertical, 12)
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 12)
     }
 }
 
