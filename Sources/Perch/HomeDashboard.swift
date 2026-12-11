@@ -108,23 +108,15 @@ private struct DashboardNowPlaying: View {
 
                 Spacer(minLength: 8)
 
-                HStack(spacing: 18) {
+                HStack(spacing: 12) {
                     Spacer()
-                    Button { player.previous() } label: {
-                        Image(systemName: "backward.end.fill").font(.system(size: 13))
-                    }
-                    Button { player.togglePlayPause() } label: {
-                        Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 17, weight: .bold))
-                            .contentTransition(.symbolEffect(.replace))
-                    }
-                    Button { player.next() } label: {
-                        Image(systemName: "forward.end.fill").font(.system(size: 13))
-                    }
+                    HoverCircleButton(icon: "backward.end.fill", iconSize: 12, diameter: 28) { player.previous() }
+                    HoverCircleButton(icon: player.isPlaying ? "pause.fill" : "play.fill", iconSize: 15, diameter: 34,
+                                      baseOpacity: 0.14, hoverOpacity: 0.28) { player.togglePlayPause() }
+                    HoverCircleButton(icon: "forward.end.fill", iconSize: 12, diameter: 28) { player.next() }
                     Spacer()
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(.white.opacity(0.92))
+                .foregroundStyle(.white.opacity(0.95))
             }
             .frame(height: 108)
         }
@@ -363,30 +355,23 @@ private struct DashboardFocusTimer: View {
                 .frame(width: 82, height: 2.5)
 
             HStack(spacing: 12) {
-                Button { timer.stop() } label: {
-                    Circle().fill(.white.opacity(0.1)).frame(width: 26, height: 26)
-                        .overlay(Image(systemName: "arrow.counterclockwise").font(.system(size: 10.5, weight: .semibold)))
-                }
-                Button {
+                HoverCircleButton(icon: "arrow.counterclockwise", iconSize: 10.5, diameter: 28, baseOpacity: 0.12, hoverOpacity: 0.26) { timer.stop() }
+                HoverCircleButton(
+                    icon: (timer.isActive && !timer.isPaused) ? "pause.fill" : "play.fill",
+                    iconSize: 12.5,
+                    diameter: 34,
+                    tint: Color(red: 0.25, green: 0.42, blue: 0.72),
+                    baseOpacity: 0.85,
+                    hoverOpacity: 1.0
+                ) {
                     if timer.isActive {
                         timer.isPaused ? timer.resume() : timer.pause()
                     } else {
                         timer.startPomodoro()
                     }
-                } label: {
-                    Circle().fill(Color(red: 0.22, green: 0.34, blue: 0.58)).frame(width: 32, height: 32)
-                        .overlay(
-                            Image(systemName: (timer.isActive && !timer.isPaused) ? "pause.fill" : "play.fill")
-                                .font(.system(size: 12.5, weight: .bold))
-                                .contentTransition(.symbolEffect(.replace))
-                        )
                 }
-                Button { timer.start(minutes: 5) } label: {
-                    Circle().fill(.white.opacity(0.1)).frame(width: 26, height: 26)
-                        .overlay(Image(systemName: "forward.fill").font(.system(size: 10.5, weight: .semibold)))
-                }
+                HoverCircleButton(icon: "forward.fill", iconSize: 10.5, diameter: 28, baseOpacity: 0.12, hoverOpacity: 0.26) { timer.start(minutes: 5) }
             }
-            .buttonStyle(.plain)
             .foregroundStyle(.white)
         }
         .frame(height: 126)
@@ -397,6 +382,7 @@ private struct DashboardFocusTimer: View {
 
 private struct DashboardMirror: View {
     @State private var active = false
+    @State private var hovered = false
 
     var body: some View {
         Button {
@@ -411,11 +397,18 @@ private struct DashboardMirror: View {
                     VStack(spacing: 8) {
                         Image(systemName: "web.camera")
                             .font(.system(size: 24, weight: .light))
-                            .foregroundStyle(.white.opacity(0.88))
+                            .foregroundStyle(.white.opacity(hovered ? 1.0 : 0.85))
                         Text("Mirror")
                             .font(.system(size: 11.5, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.55))
+                            .foregroundStyle(.white.opacity(hovered ? 0.9 : 0.55))
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(.white.opacity(hovered ? 0.12 : 0.0))
+                    )
+                    .scaleEffect(hovered ? 1.05 : 1.0)
+                    .animation(.spring(response: 0.22, dampingFraction: 0.7), value: hovered)
                     .transition(.scale(scale: 0.9).combined(with: .opacity))
                 }
             }
@@ -423,6 +416,35 @@ private struct DashboardMirror: View {
             .frame(height: 126)
         }
         .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+    }
+}
+
+private struct HoverCircleButton: View {
+    let icon: String
+    var iconSize: CGFloat = 12
+    var diameter: CGFloat = 28
+    var tint: Color = .white
+    var baseOpacity: Double = 0.0
+    var hoverOpacity: Double = 0.18
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Circle()
+                .fill(tint.opacity(hovered ? hoverOpacity : baseOpacity))
+                .frame(width: diameter, height: diameter)
+                .overlay(
+                    Image(systemName: icon)
+                        .font(.system(size: iconSize, weight: .semibold))
+                        .contentTransition(.symbolEffect(.replace))
+                )
+                .scaleEffect(hovered ? 1.12 : 1.0)
+                .animation(.spring(response: 0.22, dampingFraction: 0.65), value: hovered)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
     }
 }
 
