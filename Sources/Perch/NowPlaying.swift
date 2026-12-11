@@ -81,11 +81,22 @@ final class NowPlaying {
             if let self, let source = self.source, app?.bundleIdentifier == source.rawValue { self.clear() }
         }
         for source in Source.allCases where source.isRunning { refresh(source) }
+        if Source.chrome.isRunning {
+            requestChromeAutomation()
+        }
         chromeTimer = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: true) { [weak self] _ in
             guard let self, Source.chrome.isRunning else { return }
             if self.source == nil || self.source == .chrome || !self.isPlaying {
                 self.refresh(.chrome)
             }
+        }
+    }
+
+    private func requestChromeAutomation() {
+        DispatchQueue.global(qos: .utility).async {
+            let desc = NSAppleEventDescriptor(bundleIdentifier: Source.chrome.rawValue)
+            _ = AEDeterminePermissionToAutomateTarget(desc.aeDesc, typeWildCard, typeWildCard, true)
+            DispatchQueue.main.async { [weak self] in self?.refresh(.chrome) }
         }
     }
 
