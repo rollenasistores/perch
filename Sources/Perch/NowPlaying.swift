@@ -25,10 +25,21 @@ final class NowPlaying {
     enum Source: String, CaseIterable {
         case spotify = "com.spotify.client"
         case music = "com.apple.Music"
+        case chrome = "com.google.Chrome"
 
-        var appName: String { self == .spotify ? "Spotify" : "Music" }
-        var notification: Notification.Name {
-            Notification.Name(self == .spotify ? "com.spotify.client.PlaybackStateChanged" : "com.apple.Music.playerInfo")
+        var appName: String {
+            switch self {
+            case .spotify: return "Spotify"
+            case .music: return "Music"
+            case .chrome: return "Google Chrome"
+            }
+        }
+        var notification: Notification.Name? {
+            switch self {
+            case .spotify: return Notification.Name("com.spotify.client.PlaybackStateChanged")
+            case .music: return Notification.Name("com.apple.Music.playerInfo")
+            case .chrome: return nil
+            }
         }
         var isRunning: Bool {
             !NSRunningApplication.runningApplications(withBundleIdentifier: rawValue).isEmpty
@@ -49,6 +60,7 @@ final class NowPlaying {
     private var positionAnchor: TimeInterval = 0
     private var anchorDate = Date()
     private var artworkKey = ""
+    private var chromeTimer: Timer?
     /// Called when a different track starts playing.
     @ObservationIgnored var onTrackChange: (() -> Void)?
 
@@ -56,9 +68,11 @@ final class NowPlaying {
 
     init() {
         for source in Source.allCases {
-            DistributedNotificationCenter.default().addObserver(
-                forName: source.notification, object: nil, queue: .main
-            ) { [weak self] _ in self?.refresh(source) }
+            if let notif = source.notification {
+                DistributedNotificationCenter.default().addObserver(
+                    forName: notif, object: nil, queue: .main
+                ) { [weak self] _ in self?.refresh(source) }
+            }
         }
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main
@@ -67,6 +81,12 @@ final class NowPlaying {
             if let self, let source = self.source, app?.bundleIdentifier == source.rawValue { self.clear() }
         }
         for source in Source.allCases where source.isRunning { refresh(source) }
+        chromeTimer = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: true) { [weak self] _ in
+            guard let self, Source.chrome.isRunning else { return }
+            if self.source == nil || self.source == .chrome || !self.isPlaying {
+                self.refresh(.chrome)
+            }
+        }
     }
 
     func position(at date: Date = Date()) -> TimeInterval {
@@ -76,9 +96,32 @@ final class NowPlaying {
 
     // MARK: Controls
 
-    func togglePlayPause() { send("playpause") }
-    func next() { send("next track") }
-    func previous() { send("previous track") }
+    func togglePlayPause() {
+        if source == .chrome { postMediaKey(16); isPlaying.toggle(); return }
+        send("playpause")
+    }
+    func next() {
+        if source == .chrome { postMediaKey(17); DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.refresh(.chrome) }; return }
+        send("next track")
+    }
+    func previous() {
+        if source == .chrome { postMediaKey(18); DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.refresh(.chrome) }; return }
+        send("previous track")
+    }
+
+    private func postMediaKey(_ key: Int32) {
+        func sendKey(down: Bool) {
+            let flags = NSEvent.ModifierFlags(rawValue: down ? 0xa00 : 0xb00)
+            let data1 = Int((key << 16) | (down ? 0xa00 : 0xb00))
+            if let ev = NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: flags,
+                                           timestamp: 0, windowNumber: 0, context: nil, subtype: 8,
+                                           data1: data1, data2: -1) {
+                ev.cgEvent?.post(tap: .cghidEventTap)
+            }
+        }
+        sendKey(down: true)
+        sendKey(down: false)
+    }
 
     private func send(_ command: String) {
         guard let source, source.isRunning else { return }
@@ -92,6 +135,10 @@ final class NowPlaying {
     private func refresh(_ source: Source) {
         guard source.isRunning else {
             if self.source == source { clear() }
+            return
+        }
+        if source == .chrome {
+            refreshChromeYouTube()
             return
         }
         let durationExpr = source == .spotify ? "((duration of t) / 1000)" : "(duration of t)"
@@ -138,9 +185,62 @@ final class NowPlaying {
         }
     }
 
+    private func refreshChromeYouTube() {
+        let script = """
+        set s to (character id 31)
+        tell application "Google Chrome"
+            repeat with w in windows
+                repeat with t in tabs of w
+                    set u to URL of t
+                    if u contains "music.youtube.com/watch" or u contains "youtube.com/watch" then
+                        return (title of t) & s & u
+                    end if
+                end repeat
+            end repeat
+            return ""
+        end tell
+        """
+        Script.run(script) { [weak self] result in
+            guard let self else { return }
+            let raw = result?.stringValue ?? ""
+            let parts = raw.components(separatedBy: "\u{1F}")
+            guard parts.count >= 2, !parts[0].isEmpty else {
+                if self.source == .chrome { self.clear() }
+                return
+            }
+            var cleanTitle = parts[0]
+            let urlStr = parts[1]
+            let isYTMusic = urlStr.contains("music.youtube.com")
+            for suffix in [" - YouTube Music", " - YouTube"] {
+                if cleanTitle.hasSuffix(suffix) { cleanTitle = String(cleanTitle.dropLast(suffix.count)) }
+            }
+            let artistName = isYTMusic ? "YouTube Music" : "YouTube"
+            var thumbURL = ""
+            if let comps = URLComponents(string: urlStr),
+               let vid = comps.queryItems?.first(where: { $0.name == "v" })?.value, !vid.isEmpty {
+                thumbURL = "https://i.ytimg.com/vi/\(vid)/hqdefault.jpg"
+            }
+            let key = "chrome|\(cleanTitle)|\(thumbURL)"
+            self.source = .chrome
+            self.title = cleanTitle
+            self.artist = artistName
+            self.album = ""
+            if self.artworkKey != key {
+                self.artworkKey = key
+                self.isPlaying = true
+                self.duration = 0
+                self.positionAnchor = 0
+                self.anchorDate = Date()
+                self.artwork = nil
+                self.accent = Color(red: 1.0, green: 0.22, blue: 0.22)
+                self.loadArtwork(source: .chrome, url: thumbURL, key: key)
+            }
+        }
+    }
+
     private func loadArtwork(source: Source, url: String, key: String) {
         switch source {
-        case .spotify:
+        case .spotify, .chrome:
             guard let url = URL(string: url), url.scheme == "https" else { return }
             URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
                 guard let data, let image = NSImage(data: data) else { return }
