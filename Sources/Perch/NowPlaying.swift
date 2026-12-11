@@ -1,5 +1,4 @@
 import AppKit
-import IOKit.hidsystem
 import Observation
 import SwiftUI
 
@@ -109,35 +108,24 @@ final class NowPlaying {
     // MARK: Controls
 
     func togglePlayPause() {
-        if source == .chrome { postMediaKey(16); isPlaying.toggle(); return }
+        if source == .chrome { sendMediaRemoteCommand(2); isPlaying.toggle(); return }
         send("playpause")
     }
     func next() {
-        if source == .chrome { postMediaKey(17); DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.refresh(.chrome) }; return }
+        if source == .chrome { sendMediaRemoteCommand(4); DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.refresh(.chrome) }; return }
         send("next track")
     }
     func previous() {
-        if source == .chrome { postMediaKey(18); DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.refresh(.chrome) }; return }
+        if source == .chrome { sendMediaRemoteCommand(5); DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.refresh(.chrome) }; return }
         send("previous track")
     }
 
-    private func postMediaKey(_ key: Int32) {
-        var connect: io_connect_t = 0
-        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching(kIOHIDSystemClass))
-        guard service != 0 else { return }
-        defer { IOObjectRelease(service) }
-        guard IOServiceOpen(service, mach_task_self_, UInt32(kIOHIDParamConnectType), &connect) == KERN_SUCCESS else { return }
-        defer { IOServiceClose(connect) }
-
-        var event = NXEventData()
-        event.compound.subType = Int16(NX_SUBTYPE_AUX_CONTROL_BUTTONS)
-        let loc = IOGPoint(x: 0, y: 0)
-
-        event.compound.misc.L.0 = (key << 16) | (Int32(NX_KEYDOWN) << 8)
-        IOHIDPostEvent(connect, UInt32(NX_SYSDEFINED), loc, &event, UInt32(kNXEventDataVersion), 0, 0)
-
-        event.compound.misc.L.0 = (key << 16) | (Int32(NX_KEYUP) << 8)
-        IOHIDPostEvent(connect, UInt32(NX_SYSDEFINED), loc, &event, UInt32(kNXEventDataVersion), 0, 0)
+    private func sendMediaRemoteCommand(_ command: UInt32) {
+        typealias SendFn = @convention(c) (UInt32, UnsafeRawPointer?) -> Bool
+        guard let handle = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_NOW),
+              let sym = dlsym(handle, "MRMediaRemoteSendCommand") else { return }
+        let send = unsafeBitCast(sym, to: SendFn.self)
+        _ = send(command, nil)
     }
 
     private func send(_ command: String) {
