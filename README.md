@@ -10,7 +10,11 @@
 </p>
 
 <p align="center">
-  <img src="docs/approval-diff.png" width="760" alt="A Claude Code edit request shown in the notch with the lines it removes and adds">
+  <img src="docs/home.png" width="880" alt="Perch expanded 6-column notch dashboard: Now Playing, Calendar, Quick Launch, Quick Note, Focus Timer, and Mirror">
+</p>
+
+<p align="center">
+  <img src="docs/approval-diff.png" width="880" alt="A Claude Code edit request shown in the notch with the lines it removes and adds">
 </p>
 
 ## What it does
