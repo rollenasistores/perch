@@ -114,7 +114,9 @@ private struct DashboardNowPlaying: View {
                         Image(systemName: "backward.end.fill").font(.system(size: 13))
                     }
                     Button { player.togglePlayPause() } label: {
-                        Image(systemName: player.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 17, weight: .bold))
+                        Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 17, weight: .bold))
+                            .contentTransition(.symbolEffect(.replace))
                     }
                     Button { player.next() } label: {
                         Image(systemName: "forward.end.fill").font(.system(size: 13))
@@ -245,16 +247,7 @@ private struct DashboardQuickLaunch: View {
     var body: some View {
         LazyVGrid(columns: [GridItem(.fixed(36), spacing: 8), GridItem(.fixed(36), spacing: 8)], spacing: 8) {
             ForEach(apps) { app in
-                Button {
-                    NSWorkspace.shared.open(URL(fileURLWithPath: app.path))
-                } label: {
-                    Image(nsImage: NSWorkspace.shared.icon(forFile: app.path))
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: 34, height: 34)
-                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                }
-                .buttonStyle(.plain)
+                AppLaunchButton(path: app.path)
             }
 
             Button(action: openSettings) {
@@ -269,6 +262,28 @@ private struct DashboardQuickLaunch: View {
             }
             .buttonStyle(.plain)
         }
+    }
+}
+
+private struct AppLaunchButton: View {
+    let path: String
+    @State private var hovered = false
+
+    var body: some View {
+        Button {
+            NSWorkspace.shared.open(URL(fileURLWithPath: path))
+        } label: {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: path))
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 34, height: 34)
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .scaleEffect(hovered ? 1.14 : 1.0)
+                .shadow(color: .black.opacity(hovered ? 0.5 : 0.2), radius: hovered ? 6 : 2, y: hovered ? 3 : 1)
+                .animation(.spring(response: 0.24, dampingFraction: 0.65), value: hovered)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
     }
 }
 
@@ -338,6 +353,8 @@ private struct DashboardFocusTimer: View {
                 Text(formatClock(remaining))
                     .font(.system(size: 30, weight: .medium, design: .monospaced))
                     .monospacedDigit()
+                    .contentTransition(.numericText(countsDown: true))
+                    .animation(.snappy(duration: 0.25), value: Int(remaining))
                     .foregroundStyle(.white)
             }
 
@@ -358,7 +375,11 @@ private struct DashboardFocusTimer: View {
                     }
                 } label: {
                     Circle().fill(Color(red: 0.22, green: 0.34, blue: 0.58)).frame(width: 32, height: 32)
-                        .overlay(Image(systemName: (timer.isActive && !timer.isPaused) ? "pause.fill" : "play.fill").font(.system(size: 12.5, weight: .bold)))
+                        .overlay(
+                            Image(systemName: (timer.isActive && !timer.isPaused) ? "pause.fill" : "play.fill")
+                                .font(.system(size: 12.5, weight: .bold))
+                                .contentTransition(.symbolEffect(.replace))
+                        )
                 }
                 Button { timer.start(minutes: 5) } label: {
                     Circle().fill(.white.opacity(0.1)).frame(width: 26, height: 26)
@@ -378,11 +399,14 @@ private struct DashboardMirror: View {
     @State private var active = false
 
     var body: some View {
-        Button { active.toggle() } label: {
+        Button {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) { active.toggle() }
+        } label: {
             ZStack {
                 if active {
                     CameraPreviewView()
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .transition(.scale(scale: 0.9).combined(with: .opacity))
                 } else {
                     VStack(spacing: 8) {
                         Image(systemName: "web.camera")
@@ -392,6 +416,7 @@ private struct DashboardMirror: View {
                             .font(.system(size: 11.5, weight: .medium))
                             .foregroundStyle(.white.opacity(0.55))
                     }
+                    .transition(.scale(scale: 0.9).combined(with: .opacity))
                 }
             }
             .frame(maxWidth: .infinity)
