@@ -15,6 +15,8 @@
 
 ## What it does
 
+👉 **New to Perch?** Read the [User Guide & Tutorials](docs/GUIDE.md) for the 6-column notch dashboard (Now Playing, Calendar, Quick Launch, Quick Note, Focus Timer, Mirror) and setup tips.
+
 **For Claude Code**
 
 - **Approvals in the notch.** Permission prompts appear in the notch with Allow, Deny and "Answer in terminal". Edits show the lines they remove and add. "Always" remembers one exact shell command.
