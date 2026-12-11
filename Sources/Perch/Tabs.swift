@@ -6,12 +6,7 @@ struct HomeTab: View {
     let model: NotchModel
 
     var body: some View {
-        HStack(spacing: 10) {
-            NowPlayingCard(player: model.nowPlaying)
-            TimerCard(timer: model.timer, calendar: model.calendar)
-                .card()
-                .frame(width: 204)
-        }
+        HomeDashboardView(model: model)
     }
 }
 
