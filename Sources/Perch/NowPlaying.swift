@@ -108,16 +108,56 @@ final class NowPlaying {
     // MARK: Controls
 
     func togglePlayPause() {
-        if source == .chrome { sendMediaRemoteCommand(2); isPlaying.toggle(); return }
+        if source == .chrome {
+            runChromeYouTubeJS("var v=document.querySelector('video'); if(v){ v.paused ? v.play() : v.pause(); }") { [weak self] ok in
+                if !ok { self?.sendMediaRemoteCommand(2) }
+                self?.isPlaying.toggle()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self?.refresh(.chrome) }
+            }
+            return
+        }
         send("playpause")
     }
     func next() {
-        if source == .chrome { sendMediaRemoteCommand(4); DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.refresh(.chrome) }; return }
+        if source == .chrome {
+            runChromeYouTubeJS("var b=document.querySelector('.ytp-next-button'); if(b){ b.click(); }") { [weak self] ok in
+                if !ok { self?.sendMediaRemoteCommand(4) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self?.refresh(.chrome) }
+            }
+            return
+        }
         send("next track")
     }
     func previous() {
-        if source == .chrome { sendMediaRemoteCommand(5); DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.refresh(.chrome) }; return }
+        if source == .chrome {
+            runChromeYouTubeJS("var v=document.querySelector('video'); if(v && v.currentTime>3){ v.currentTime=0; } else { history.back(); }") { [weak self] ok in
+                if !ok { self?.sendMediaRemoteCommand(5) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self?.refresh(.chrome) }
+            }
+            return
+        }
         send("previous track")
+    }
+
+    private func runChromeYouTubeJS(_ js: String, completion: @escaping (Bool) -> Void) {
+        let escaped = js.replacingOccurrences(of: "\"", with: "\\\"")
+        let script = """
+        tell application "Google Chrome"
+            repeat with w in windows
+                repeat with t in tabs of w
+                    set u to URL of t
+                    if u contains "music.youtube.com/watch" or u contains "youtube.com/watch" then
+                        execute t javascript "\(escaped)"
+                        return "ok"
+                    end if
+                end repeat
+            end repeat
+        end tell
+        return ""
+        """
+        Script.run(script) { result in
+            completion(result?.stringValue == "ok")
+        }
     }
 
     private func syncPlayingStateFromMediaRemote() {
@@ -227,7 +267,11 @@ final class NowPlaying {
                 repeat with t in tabs of w
                     set u to URL of t
                     if u contains "music.youtube.com/watch" or u contains "youtube.com/watch" then
-                        return (title of t) & s & u
+                        set meta to ""
+                        try
+                            set meta to execute t javascript "var v=document.querySelector('video'); v ? [v.paused?0:1, v.currentTime||0, v.duration||0].join('|') : ''"
+                        end try
+                        return (title of t) & s & u & s & meta
                     end if
                 end repeat
             end repeat
@@ -244,6 +288,7 @@ final class NowPlaying {
             }
             var cleanTitle = parts[0]
             let urlStr = parts[1]
+            let meta = parts.count >= 3 ? parts[2] : ""
             let isYTMusic = urlStr.contains("music.youtube.com")
             for suffix in [" - YouTube Music", " - YouTube"] {
                 if cleanTitle.hasSuffix(suffix) { cleanTitle = String(cleanTitle.dropLast(suffix.count)) }
@@ -268,7 +313,15 @@ final class NowPlaying {
                 self.accent = Color(red: 1.0, green: 0.22, blue: 0.22)
                 self.loadArtwork(source: .chrome, url: thumbURL, key: key)
             }
-            self.syncPlayingStateFromMediaRemote()
+            let metaParts = meta.split(separator: "|")
+            if metaParts.count == 3 {
+                self.isPlaying = metaParts[0] == "1"
+                self.positionAnchor = Self.number(String(metaParts[1]))
+                self.duration = Self.number(String(metaParts[2]))
+                self.anchorDate = Date()
+            } else {
+                self.syncPlayingStateFromMediaRemote()
+            }
         }
     }
 
