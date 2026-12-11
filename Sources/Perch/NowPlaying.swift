@@ -120,6 +120,17 @@ final class NowPlaying {
         send("previous track")
     }
 
+    private func syncPlayingStateFromMediaRemote() {
+        typealias GetPlayingFn = @convention(c) (DispatchQueue, @escaping (Bool) -> Void) -> Void
+        guard let handle = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_NOW),
+              let sym = dlsym(handle, "MRMediaRemoteGetNowPlayingApplicationIsPlaying") else { return }
+        let getPlaying = unsafeBitCast(sym, to: GetPlayingFn.self)
+        getPlaying(.main) { [weak self] playing in
+            guard let self, self.source == .chrome else { return }
+            self.isPlaying = playing
+        }
+    }
+
     private func sendMediaRemoteCommand(_ command: UInt32) {
         typealias SendFn = @convention(c) (UInt32, UnsafeRawPointer?) -> Bool
         guard let handle = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_NOW),
@@ -232,7 +243,6 @@ final class NowPlaying {
             self.album = ""
             if self.artworkKey != key {
                 self.artworkKey = key
-                self.isPlaying = true
                 self.duration = 0
                 self.positionAnchor = 0
                 self.anchorDate = Date()
@@ -240,6 +250,7 @@ final class NowPlaying {
                 self.accent = Color(red: 1.0, green: 0.22, blue: 0.22)
                 self.loadArtwork(source: .chrome, url: thumbURL, key: key)
             }
+            self.syncPlayingStateFromMediaRemote()
         }
     }
 
