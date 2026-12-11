@@ -284,6 +284,7 @@ private struct AppLaunchButton: View {
 private struct DashboardQuickNote: View {
     @AppStorage("perch.quickNote") private var note: String = ""
     @AppStorage("perch.quickNoteUpdated") private var updatedAt: Double = 0
+    @State private var hovered = false
 
     private var ageText: String {
         guard updatedAt > 0 else { return "Click to write" }
@@ -304,6 +305,15 @@ private struct DashboardQuickNote: View {
                 .font(.system(size: 12.5, weight: .regular))
                 .foregroundStyle(.white.opacity(0.92))
                 .lineLimit(3...4)
+                .padding(4)
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(.white.opacity(hovered ? 0.08 : 0.0))
+                )
+                .onHover { isHovering in
+                    hovered = isHovering
+                    if isHovering { NSCursor.iBeam.push() } else { NSCursor.pop() }
+                }
                 .onChange(of: note) { _, _ in
                     updatedAt = Date().timeIntervalSince1970
                 }
