@@ -84,6 +84,10 @@ final class NowPlaying {
         if Source.chrome.isRunning {
             requestChromeAutomation()
         }
+        if !AXIsProcessTrusted() {
+            let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+            AXIsProcessTrustedWithOptions(opts)
+        }
         chromeTimer = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: true) { [weak self] _ in
             guard let self, Source.chrome.isRunning else { return }
             if self.source == nil || self.source == .chrome || !self.isPlaying {
