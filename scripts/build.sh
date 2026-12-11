@@ -14,9 +14,9 @@ if [[ -z "${SIGN_IDENTITY:-}" ]]; then
     SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 fi
 if [[ "$SIGN_IDENTITY" != "-" ]]; then
-    codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$APP"
+    codesign --force --options runtime --timestamp --entitlements Resources/Perch.entitlements --sign "$SIGN_IDENTITY" "$APP"
 else
-    codesign --force --sign - "$APP"
+    codesign --force --entitlements Resources/Perch.entitlements --sign - "$APP"
 fi
 echo "Built $APP (signed with: $SIGN_IDENTITY)"
 if [[ "${1:-}" == "--run" ]]; then
